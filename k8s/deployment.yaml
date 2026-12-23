@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portfolio-rebalancer
+  namespace: home-apps
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: portfolio-rebalancer
+  template:
+    metadata:
+      labels:
+        app: portfolio-rebalancer
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: raspi-1
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: portfolio-rebalancer
+          image: local/rebalancing-your-lazy-portfolio:1
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+              hostPort: 8000
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portfolio-rebalancer
+  namespace: home-apps
+spec:
+  type: ClusterIP
+  selector:
+    app: portfolio-rebalancer
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP

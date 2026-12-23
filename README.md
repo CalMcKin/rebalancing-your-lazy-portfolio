@@ -12,33 +12,29 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000` in your browser. This avoids browsers or editor previews that block pages opened directly from a local file. No installation, build step, or external service is required.
 
-## Install as a system service
+## Install with Kubernetes
 
-On a Linux host running systemd, install the service from the repository directory:
-
-```sh
-chmod +x install-service.sh
-./install-service.sh
-```
-
-The installer uses `sudo` to create and enable `portfolio-rebalancer.service`. The service runs as the user who launched the installer, serves this repository on port 8000, starts at boot, and restarts if the server exits. If a manually started server is already using port 8000, stop it before installing.
-
-Check service status and follow its logs:
+The primary deployment uses the Dockerfile and Kubernetes manifest in this
+repository. From `/opt/server-controller`, run the stack migration script to
+build both repository images, import them into K3s, deploy both apps, and
+replace the existing systemd services:
 
 ```sh
-sudo systemctl status portfolio-rebalancer
-sudo journalctl -u portfolio-rebalancer -f
+sudo ./migrate-to-k3s.sh
 ```
 
-To stop the service temporarily, run `sudo systemctl stop portfolio-rebalancer`. To remove it and disable startup:
+The app remains available at `http://<host-address>:8000/`. Its single-replica
+pod is pinned to the host port so existing browser-local portfolio data stays
+on the same origin. The service has no authentication or HTTPS; keep it on a
+trusted network and do not expose it directly to the public internet.
+
+To rebuild and roll out this app after changing its source, rerun the same
+stack migration script. Kubernetes status and logs are available with:
 
 ```sh
-sudo systemctl disable --now portfolio-rebalancer
-sudo rm /etc/systemd/system/portfolio-rebalancer.service
-sudo systemctl daemon-reload
+sudo k3s kubectl -n home-apps get pods,services
+sudo k3s kubectl -n home-apps logs deployment/portfolio-rebalancer
 ```
-
-The server listens on all network interfaces. Use it only on a trusted network; the built-in Python server has no authentication or HTTPS and should not be exposed directly to the public internet.
 
 ## Use
 
